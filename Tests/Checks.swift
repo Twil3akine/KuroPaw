@@ -348,23 +348,38 @@ struct Checks {
 
     static func checkYarn() {
         var motion = YarnMotion()
-        precondition(motion.sample(at: 0, point: point) == YarnPose())
+        precondition(motion.sample(point: point) == YarnPose())
         var pose = YarnPose()
         for i in 1...24 {
             let p = CGPoint(x: point.x + 3 * Double(i), y: point.y)
-            pose = motion.sample(at: Double(i) / 60, point: p)
+            pose = motion.sample(point: p)
             let frame = PointerView.frame(at: p, mark: .yarn)
             precondition(frame.midX == p.x && frame.midY == p.y)
         }
         precondition(pose.roll > 0 && cos(pose.bearing) < -0.98)
         for i in 1...24 {
             let p = CGPoint(x: point.x + 3 * Double(24 - i), y: point.y)
-            pose = motion.sample(at: 0.4 + Double(i) / 60, point: p)
+            pose = motion.sample(point: p)
         }
         precondition(abs(pose.roll) < 0.001 && cos(pose.bearing) > 0.98)
-        let settled = motion.sample(at: 1.4, point: point)
-        precondition(settled.wave == 0 && settled == motion.sample(at: 4, point: point))
-        print("OK  yarn rotates, trails the pointer, reverses and settles")
+        var stops = Set<Int>()
+        for i in 0..<72 {
+            let angle = Double(i) * .pi / 36
+            var yarn = YarnMotion()
+            for step in 0...24 {
+                let distance = 3 * Double(step - 24)
+                let p = CGPoint(x: point.x + distance * cos(angle), y: point.y + distance * sin(angle))
+                pose = yarn.sample(point: p)
+            }
+            precondition(cos(pose.bearing + angle) < -0.99, "The strand should trail the approach")
+            let bearing = atan2(sin(pose.bearing), cos(pose.bearing))
+            stops.insert(Int((bearing * 36 / .pi).rounded()))
+            for _ in 0..<600 {
+                precondition(yarn.sample(point: point) == pose, "Stationary pointer moved the yarn")
+            }
+        }
+        precondition(stops.count == 72, "Distinct approaches collapsed to fixed resting positions")
+        print("OK  yarn rotation, reversal and 72 distinct stops with no idle movement")
     }
 
     static func checkPreferences() {

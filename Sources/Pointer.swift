@@ -18,42 +18,22 @@ struct YarnPose: Equatable {
 
 struct YarnMotion {
     private var previous: CGPoint?
-    private var lastTime = 0.0
-    private var lastMove = -Double.infinity
-    private var trailingAngle = 0.0
-    private var restAngle = 0.4
     private var pose = YarnPose()
 
-    mutating func sample(at now: Double, point: CGPoint) -> YarnPose {
-        defer {
-            previous = point
-            lastTime = now
-        }
-        guard let previous else { return pose }
+    mutating func sample(point: CGPoint) -> YarnPose {
+        defer { previous = point }
+        guard let previous, point != previous else { return pose }
         let dx = point.x - previous.x
         let dy = previous.y - point.y // AppKit coordinates to flipped drawing coordinates.
         let travel = hypot(dx, dy)
-        if travel > 0 {
-            lastMove = now
-            let direction = abs(dx) >= abs(dy) ? dx : dy
-            pose.roll += copysign(min(travel / 17, 1.1), direction)
-            pose.roll = pose.roll.truncatingRemainder(dividingBy: 2 * .pi)
-            trailingAngle = atan2(0.14 * travel - 0.35 * dy, -dx)
-            if abs(dx) > abs(dy) * 0.2 {
-                restAngle = dx > 0 ? .pi - 0.4 : 0.4
-            }
-        }
-        let age = now - lastMove
-        if age < 0.4 {
-            let dt = min(0.033, max(0, now - lastTime))
-            let target = age > 0.055 ? restAngle : trailingAngle
-            let turn = target - pose.bearing
-            pose.bearing += atan2(sin(turn), cos(turn)) * (1 - exp(-dt * 24))
-            pose.wave = 1.6 * sin(pose.roll * 2 + 19 * age) * exp(-11 * age)
-        } else {
-            pose.bearing = restAngle
-            pose.wave = 0
-        }
+        let direction = abs(dx) >= abs(dy) ? dx : dy
+        pose.roll += copysign(min(travel / 17, 1.1), direction)
+        pose.roll = pose.roll.truncatingRemainder(dividingBy: 2 * .pi)
+
+        // Only pointer travel can pull the loose end. Idle frames keep the entire curve.
+        let turn = atan2(-dy, -dx) - pose.bearing
+        pose.bearing += atan2(sin(turn), cos(turn)) * (1 - exp(-travel / 10))
+        pose.wave = 1.6 * sin(pose.roll * 2)
         return pose
     }
 }
@@ -141,10 +121,13 @@ final class PointerView: NSView {
 
     private static func strand(_ tint: PointerColor, yarn: YarnPose, outlined: Bool, in c: CGContext) {
         let sag = cos(yarn.bearing)
+        let bend = 3.6 * pow(sin(yarn.bearing), 5)
         let path = shape { p in
-            p.move(3, 8.2 * sag)
-            p.curve(6.6, 13.3 * sag, 13.2, 10.9 * sag + yarn.wave, 16.0, 5.3 * sag + yarn.wave)
-            p.curve(20.3, -2.2 * sag + yarn.wave, 24.6, 3.4 * sag - yarn.wave, 30, -yarn.wave)
+            p.move(3, 8.2 * sag + 0.4 * bend)
+            p.curve(6.6, 13.3 * sag + bend, 13.2, 10.9 * sag + yarn.wave + bend,
+                    16.0, 5.3 * sag + yarn.wave)
+            p.curve(20.3, -2.2 * sag + yarn.wave - 1.45 * bend,
+                    24.6, 3.4 * sag - yarn.wave + 0.6 * bend, 30, -yarn.wave)
         }
         c.saved {
             c.setLineCap(.round)

@@ -207,7 +207,7 @@ final class DesktopCat {
             return
         }
         if options.pointer == .yarn && !options.quiet {
-            marker.yarn = yarn.sample(at: now, point: point)
+            marker.yarn = yarn.sample(point: point)
         }
         let frame = PointerView.frame(at: point, mark: options.pointer)
         if pointerPanel.frame != frame {
