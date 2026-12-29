@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/Twil3akine/KuroPaw/releases/latest/download/KuroPaw-macOS-arm64.zip"><strong>Mac版をダウンロード</strong></a>
-  &nbsp; · &nbsp; <a href="https://github.com/Twil3akine/KuroPaw/releases/latest">リリースノート</a>
+  &nbsp; · &nbsp; <a href="https://github.com/Twil3akine/KuroPaw/releases/tag/v1.0.2">1.0.2の変更点</a>
   &nbsp; · &nbsp; <a href="#build">ソースからビルド</a>
 </p>
 
@@ -14,7 +14,9 @@ KuroPawは黒猫がデスクトップでマウスを追いかけるMacアプリ�
 
 1. [ZIPファイル](https://github.com/Twil3akine/KuroPaw/releases/latest/download/KuroPaw-macOS-arm64.zip)を展開し、`KuroPaw.app` を「アプリケーション」フォルダに移します。自分だけで使う場合は `~/Applications` に置いても構いません。
 2. KuroPawを開きます。[Raycast](https://manual.raycast.com/applications)をお使いの場合は、`KuroPaw` と入力してアプリを選び、Returnキーを押します。
-3. 初回は設定画面が開きます。上のアニメーションと同じ見た目にするには、「ポインタ」で「毛糸玉」、「ポインタの色」で「金色」を選びます。
+3. 初回は設定画面が開きます。上のアニメーションと同じ見た目にするには、「ポインタ」で「毛糸玉」、「ポインタの色」で「金色」を選び、「猫との距離」を10 ptにします。
+
+**以前のバージョンから更新する場合**は、メニューバーの猫をクリックして「終了」を選び、今のアプリを新しい `KuroPaw.app` に置き換えてください。設定はそのまま引き継がれます。
 
 > 配布版はアドホック署名で、Appleの公証は受けていません。初回起動時にmacOSが警告を表示する場合があります。[Appleの案内](https://support.apple.com/ja-jp/102445)をご確認ください。
 
@@ -33,7 +35,7 @@ KuroPawは黒猫がデスクトップでマウスを追いかけるMacアプリ�
 
 ## ポインタを選ぶ
 
-「点」「肉球」「毛糸玉」を選ぶとMacのカーソルが隠れます。**クリック位置はどの形でも中心です。** 毛糸玉はマウスに合わせて転がり、糸が猫の後ろになびきます。マウスを止めると玉もその場で止まり、糸は[止めたときの向きと曲がり方](docs/yarn.gif)を保ちます。
+「点」「肉球」「毛糸玉」を選ぶと、普段のデスクトップではMacのカーソルが隠れます。**クリック位置はどの形でも中心です。**
 
 初期設定は金色の点です。ポインタの色は猫の目の色とは別に、金色、ピンク、ミント、水色、紫、白、黒の7色から選べます。「標準」を選ぶと、猫を表示したままMacのカーソルに戻せます。
 
@@ -41,13 +43,31 @@ KuroPawは黒猫がデスクトップでマウスを追いかけるMacアプリ�
   <img src="docs/pointers.png" width="560" alt="点・肉球・毛糸玉の全7色を、明るい背景と暗い背景で比較">
 </p>
 
+### 毛糸玉の動き
+
+毛糸玉はマウスに合わせて転がり、糸が猫の後ろになびきます。マウスを止めた後に揺れるのは糸の先だけです。すばやく動かすほど揺れが大きくなり、約0.4秒で[止めたときの向き](docs/yarn.gif)に落ち着きます。
+
+<p align="center">
+  <img src="docs/sway.gif" width="480" alt="左はゆっくり、右はすばやくマウスを動かして止めたときの糸先の揺れ">
+</p>
+
+### 猫との距離
+
+メニューバーの猫をクリックすると、「ポインタの色」の下に「猫との距離」があります。スライダを左に動かすと猫が近づき、右に動かすと離れます。0〜72 ptの範囲で調整でき、初期値は4 ptです。以前の「間隔」の設定も引き継がれます。
+
+<p align="center">
+  <img src="docs/spacing.png" width="624" alt="猫の大きさを90 ptにそろえ、猫との距離を左から0 pt、24 pt、72 ptにした例">
+</p>
+
+数値は猫とポインタの間に追加する余白です。猫の大きさや向き、画面の端までの距離によって、見た目の間隔は変わります。
+
 ## 設定と一時停止
 
 メニューバーの猫をクリックすると設定が開きます。アイコンが見つからないときは、FinderやRaycastからもう一度KuroPawを開いてください。アプリを閉じるには設定画面の右下にある「終了」をクリックします。
 
 | 設定 | できること |
 | --- | --- |
-| 目の色・大きさ・間隔 | 目の色を4色から選び、猫の大きさとポインタとの距離を調整できます。影や白い縁取りも切り替えられます。 |
+| 目の色・大きさ | 目の色を4色から選び、猫の大きさを調整できます。影や白い縁取りも切り替えられます。 |
 | 効果音 | 初期音量は30%です。スライダから指を離すと鳴き声を試聴できます。0%で消音になり、Macの音量は変わりません。 |
 | お昼寝まで | 初期設定は10秒です。「眠らない」を選んでも、猫は座ったり伏せたりします。 |
 | 動きを控えめに | 猫が歩いたり転がったりせずにマウスについてきます。毛糸玉の回転と糸の揺れも止まります。 |
@@ -73,6 +93,10 @@ open build/KuroPaw.app
 ## 仕組みとプライバシー
 
 [猫](Sources/CatArt.swift)と[ポインタ](Sources/Pointer.swift)をSwiftとCore Graphicsで描き、[マウスの移動やクリック、スクロール](Sources/Desktop.swift)に合わせて動かします。設定はMac内に保存します。外部にデータを送信せず、ログイン時の自動起動も設定しません。
+
+### デスクトップを選ぶ画面で標準の矢印が見えるのはなぜですか？
+
+KuroPawはMacのカーソルを隠し、猫とポインタを[透明なウインドウ](Sources/Desktop.swift)に描いています。1.0.2で使っているのは[Mission Controlを開くとウインドウが隠れる設定](https://developer.apple.com/documentation/appkit/nswindow/collectionbehavior-swift.struct/transient)です。デスクトップの一覧では猫や毛糸玉が消え、標準の矢印が見えることがあります。
 
 ほかのアプリの上でカーソルを隠すため、[Core Graphicsの機能](https://developer.apple.com/documentation/coregraphics/cgdisplayhidecursor%28_%3A%29)と[macOSの非公開設定](https://www.acheron.fail/posts/pixel-picker/)を併用しています。[この設定](Sources/SystemCursor.swift)はKuroPawの実行中だけ有効です。macOSの更新によっては、元のカーソルが表示されたままになることがあります。
 

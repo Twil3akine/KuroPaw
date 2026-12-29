@@ -14,23 +14,43 @@ struct YarnPose: Equatable {
     var roll = 0.0
     var bearing = 0.4
     var wave = 0.0
+    var sway = 0.0
 }
 
 struct YarnMotion {
     private var previous: CGPoint?
     private var pose = YarnPose()
+    private var lastMove = -Double.infinity
+    private var momentum = 0.0
 
-    mutating func sample(point: CGPoint) -> YarnPose {
+    mutating func sample(at now: Double, point: CGPoint) -> YarnPose {
         defer { previous = point }
-        guard let previous, point != previous else { return pose }
+        guard let previous else { return pose }
+
+        // Only the free end swings. Keep the ball and the curve at the last real position.
+        let elapsed = max(0, now - lastMove)
+        let t = max(0, elapsed - 1.0 / 30)
+        var current = pose
+        current.sway = 0
+        if t < 0.4 {
+            let swing = momentum * 0.23 * sin(24 * t) * exp(-8.5 * t)
+            current.sway = (pose.sway * exp(-25 * elapsed) + swing) * (1 - smooth((t - 0.28) / 0.12))
+        }
+        guard point != previous else { return current }
+
         let dx = point.x - previous.x
         let dy = previous.y - point.y // AppKit coordinates to flipped drawing coordinates.
         let travel = hypot(dx, dy)
         let direction = abs(dx) >= abs(dy) ? dx : dy
+        // Accumulate recent travel across mouse events, independent of idle timer ticks.
+        let decay = exp(-17 * elapsed)
+        let pull = min(24, abs(momentum) * decay + travel * (1 + decay) / 2)
+        momentum = copysign(pull, direction)
+        lastMove = now
+        pose.sway = current.sway
         pose.roll += copysign(min(travel / 17, 1.1), direction)
         pose.roll = pose.roll.truncatingRemainder(dividingBy: 2 * .pi)
 
-        // Only pointer travel can pull the loose end. Idle frames keep the entire curve.
         let turn = atan2(-dy, -dx) - pose.bearing
         pose.bearing += atan2(sin(turn), cos(turn)) * (1 - exp(-travel / 10))
         pose.wave = 1.6 * sin(pose.roll * 2)
@@ -127,7 +147,8 @@ final class PointerView: NSView {
             p.curve(6.6, 13.3 * sag + bend, 13.2, 10.9 * sag + yarn.wave + bend,
                     16.0, 5.3 * sag + yarn.wave)
             p.curve(20.3, -2.2 * sag + yarn.wave - 1.45 * bend,
-                    24.6, 3.4 * sag - yarn.wave + 0.6 * bend, 30, -yarn.wave)
+                    24.6, 3.4 * sag - yarn.wave + 0.6 * bend + 0.45 * yarn.sway,
+                    30, -yarn.wave + yarn.sway)
         }
         c.saved {
             c.setLineCap(.round)

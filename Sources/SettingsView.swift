@@ -16,7 +16,6 @@ struct SettingsView: View {
                 }
             }
             slider("大きさ", value: $settings.options.size, range: Options.sizes)
-            slider("間隔", value: $settings.options.gap, range: Options.distances)
             HStack {
                 Toggle("影を付ける", isOn: $settings.options.appearance.shading)
                 Spacer()
@@ -49,6 +48,8 @@ struct SettingsView: View {
                 }
             }
             .disabled(settings.options.pointer == .standard)
+            slider("猫との距離", value: $settings.options.gap, range: Options.distances)
+                .help("左に動かすと猫がポインタに近づき、右に動かすと離れます。")
             slider("効果音", value: $settings.options.volume, range: Options.volumes, isVolume: true)
                 .help("0で消音します。音量を調整して指を離すと、鳴き声を試聴できます。")
             HStack {
@@ -104,7 +105,7 @@ struct SettingsView: View {
         let amount = Int(value.wrappedValue)
         let label = isVolume ? (amount == 0 ? "消音" : "\(amount)%") : "\(amount) pt"
         return HStack(spacing: 8) {
-            Text(text).frame(width: 44, alignment: .leading)
+            Text(text).frame(width: 62, alignment: .leading)
             Slider(value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0.rounded() }),
                    in: range, onEditingChanged: { editing in
                        if isVolume && !editing { settings.previewSound?() }

@@ -45,7 +45,7 @@ struct Options: Equatable, Codable {
     var includeInScreenshots = false
 
     static let sizes = 36.0...112.0
-    static let distances = 0.0...48.0
+    static let distances = 0.0...72.0
     static let napDelays = [5, 10, 15, 30, 60, 0]
     static let volumes = 0.0...100.0
 }

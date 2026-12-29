@@ -11,6 +11,7 @@ struct Checks {
         checkMotion()
         checkClicks()
         checkPosition()
+        checkGap()
         checkStopAndClick(.dot)
         checkStopAndClick(.yarn)
         checkRenders()
@@ -103,6 +104,36 @@ struct Checks {
             }
         }
         print("OK  placement at all four corners and on a display with negative coordinates")
+    }
+
+    static func checkGap() {
+        for mark in PointerMark.allCases {
+            for size in [36.0, 90.0, 112.0] {
+                var options = Options(size: size, gap: 0, pointer: mark)
+                var cat = Motion(now: 0)
+                func sample(_ t: Double, _ position: CGPoint = point) -> Placement {
+                    cat.sample(at: t, pointer: position, within: screen, options: options)
+                }
+                // A long horizontal approach makes a point of extra spacing visible on the x axis.
+                for step in 0...90 {
+                    _ = sample(Double(step) / 60, CGPoint(x: point.x + 7 * Double(step - 90), y: point.y))
+                }
+                let closest = sample(1.6)
+                for (i, gap) in [4.0, 5.0, 24.0, 48.0, Options.distances.upperBound, 0.0].enumerated() {
+                    let t = 2.0 + Double(i)
+                    options.gap = gap
+                    let adjusted = sample(t)
+                    precondition(abs(closest.frame.midX - adjusted.frame.midX - gap) <= 1)
+                    precondition(adjusted.frame.size == closest.frame.size)
+                    precondition(adjusted.pose.yaw > 1.5)
+                    cat.buttons(1, at: t + 0.01)
+                    precondition(sample(t + 0.05).frame == adjusted.frame)
+                    cat.buttons(0, at: t + 0.1)
+                    precondition(sample(t + 0.98).frame == adjusted.frame)
+                }
+            }
+        }
+        print("OK  live distance changes in both directions for all pointer modes and three cat sizes")
     }
 
     static func checkStopAndClick(_ mark: PointerMark) {
@@ -321,7 +352,8 @@ struct Checks {
         }
         for i in 0..<96 {
             let angle = 2 * Double.pi * Double(i) / 96
-            let pose = YarnPose(roll: angle, bearing: angle, wave: i.isMultiple(of: 2) ? 1.6 : -1.6)
+            let sign = i.isMultiple(of: 2) ? 1.0 : -1.0
+            let pose = YarnPose(roll: angle, bearing: angle, wave: sign * 1.6, sway: -sign * 5)
             context.clear(bounds)
             context.saved {
                 context.translateBy(x: 0.5, y: -0.5)
@@ -348,18 +380,18 @@ struct Checks {
 
     static func checkYarn() {
         var motion = YarnMotion()
-        precondition(motion.sample(point: point) == YarnPose())
+        precondition(motion.sample(at: 0, point: point) == YarnPose())
         var pose = YarnPose()
         for i in 1...24 {
             let p = CGPoint(x: point.x + 3 * Double(i), y: point.y)
-            pose = motion.sample(point: p)
+            pose = motion.sample(at: Double(i) / 60, point: p)
             let frame = PointerView.frame(at: p, mark: .yarn)
             precondition(frame.midX == p.x && frame.midY == p.y)
         }
         precondition(pose.roll > 0 && cos(pose.bearing) < -0.98)
         for i in 1...24 {
             let p = CGPoint(x: point.x + 3 * Double(24 - i), y: point.y)
-            pose = motion.sample(point: p)
+            pose = motion.sample(at: Double(i + 24) / 60, point: p)
         }
         precondition(abs(pose.roll) < 0.001 && cos(pose.bearing) > 0.98)
         var stops = Set<Int>()
@@ -369,17 +401,46 @@ struct Checks {
             for step in 0...24 {
                 let distance = 3 * Double(step - 24)
                 let p = CGPoint(x: point.x + distance * cos(angle), y: point.y + distance * sin(angle))
-                pose = yarn.sample(point: p)
+                pose = yarn.sample(at: Double(step - 24) / 60, point: p)
             }
             precondition(cos(pose.bearing + angle) < -0.99, "The strand should trail the approach")
             let bearing = atan2(sin(pose.bearing), cos(pose.bearing))
             stops.insert(Int((bearing * 36 / .pi).rounded()))
-            for _ in 0..<600 {
-                precondition(yarn.sample(point: point) == pose, "Stationary pointer moved the yarn")
+            let first = yarn.sample(at: 0.085, point: point)
+            let rebound = yarn.sample(at: 0.215, point: point)
+            precondition(abs(first.sway) > 1 && abs(first.sway) < 2)
+            precondition(first.sway * rebound.sway < 0 && abs(rebound.sway) < abs(first.sway))
+            let rest = YarnPose(roll: pose.roll, bearing: pose.bearing, wave: pose.wave)
+            for sample in [first, rebound] {
+                precondition(sample.roll == rest.roll && sample.bearing == rest.bearing && sample.wave == rest.wave)
+            }
+            for frame in 27...600 {
+                precondition(yarn.sample(at: Double(frame) / 60, point: point) == rest, "Settled yarn moved again")
             }
         }
         precondition(stops.count == 72, "Distinct approaches collapsed to fixed resting positions")
-        print("OK  yarn rotation, reversal and 72 distinct stops with no idle movement")
+        func coast(speed: Double, hz: Int) -> YarnMotion {
+            var yarn = YarnMotion()
+            for frame in -hz...0 {
+                let t = Double(frame) / Double(hz)
+                let p = CGPoint(x: point.x + speed * t, y: point.y)
+                let moving = yarn.sample(at: t, point: p)
+                precondition(abs(moving.sway) < 0.001, "Recoil during continuous travel")
+            }
+            return yarn
+        }
+        for rate in [30, 60, 120, 1000] {
+            var slow = coast(speed: 60, hz: rate)
+            var fast = coast(speed: 400, hz: rate)
+            let small = slow.sample(at: 0.085, point: point)
+            let large = fast.sample(at: 0.085, point: point)
+            precondition((0.2...0.8).contains(small.sway) && (3...3.6).contains(large.sway))
+            let next = CGPoint(x: point.x - 1, y: point.y)
+            let resumed = fast.sample(at: 0.085, point: next)
+            precondition(resumed.sway == large.sway && resumed.roll != large.roll)
+            precondition(fast.sample(at: 0.6, point: next).sway == 0)
+        }
+        print("OK  yarn rotation, reversal, tip recoil, decay and 72 distinct resting directions")
     }
 
     static func checkPreferences() {
@@ -400,7 +461,7 @@ struct Checks {
         precondition(settings.options.appearance.eyes == .pearl)
         settings.options.appearance.eyes = .sky
         precondition(settings.options.pointerColor == .black)
-        settings.options.gap = 19
+        settings.options.gap = Options.distances.upperBound
         settings.options.size = 72
         settings.options.pointer = .yarn
         settings.options.volume = 0
@@ -423,7 +484,8 @@ struct Checks {
         let storage = UserDefaults(suiteName: identifier)!
         defer { storage.removePersistentDomain(forName: identifier) }
         let settings = Settings(storage: storage)
-        settings.options = Options(size: 112, gap: 48, napDelay: 0, pointer: .yarn, volume: 100, includeInScreenshots: true)
+        settings.options = Options(size: 112, gap: Options.distances.upperBound, napDelay: 0,
+                                   pointer: .yarn, volume: 100, includeInScreenshots: true)
         let normal = NSHostingView(rootView: SettingsView(settings: settings, quit: {})).fittingSize
         settings.paused = true
         let paused = NSHostingView(rootView: SettingsView(settings: settings, quit: {})).fittingSize
