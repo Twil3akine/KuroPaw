@@ -42,6 +42,14 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath unpacked
           $exe = (Resolve-Path unpacked/KuroPaw.exe).Path
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Buttons {
+            [DllImport("user32.dll")]
+            public static extern bool PostMessageW(IntPtr window, uint message, IntPtr key, IntPtr data);
+          }
+          '@
           $root = [System.Windows.Automation.AutomationElement]::RootElement
           $app = Start-Process -FilePath $exe -PassThru
           try {
@@ -58,7 +66,13 @@ jobs:
             $button = [System.Windows.Automation.PropertyCondition]::new(
               [System.Windows.Automation.AutomationElement]::NameProperty, '終了')
             $quit = $settings.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $button)
-            $quit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            # WinForms buttons in the hosted session do not expose UIA InvokePattern.
+            $handle = [IntPtr]$quit.Current.NativeWindowHandle
+            if (!$handle -or $quit.Current.ProcessId -ne $app.Id) { throw 'Quit button is missing' }
+            $quit.SetFocus()
+            foreach ($message in 0x100, 0x101) {
+              if (![Buttons]::PostMessageW($handle, $message, 32, 0)) { throw 'Cannot press Space on Quit' }
+            }
             if (!$app.WaitForExit(5000) -or $app.ExitCode -ne 0) { throw 'App did not exit cleanly' }
             Write-Host 'PASS: settings open, a second launch reuses the instance and Quit closes the app.'
           } finally {
