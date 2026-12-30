@@ -3,3 +3,7 @@
 *.app/
 *.dSYM/
 .yomiyasu/
+
+/Windows/**/bin/
+/Windows/**/obj/
+/Windows/.vs/

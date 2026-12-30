@@ -1,0 +1,76 @@
+name: Windows preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build x64 app and tests
+        run: dotnet build Windows/Tests/KuroPaw.Tests.csproj -c Release -warnaserror
+      - name: Test motion, rendering and desktop integration
+        run: |
+          New-Item -ItemType Directory -Path proof
+          & ./Windows/Tests/bin/Release/net48/KuroPaw.Tests.exe proof
+          if ($LASTEXITCODE -ne 0) { throw "Windows tests failed" }
+      - name: Inspect rendered frames
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: render-checks
+          path: proof/*.png
+          retention-days: 7
+      - name: Package and smoke-test a fresh extraction
+        run: |
+          $source = 'Windows/bin/Release/net48'
+          $zip = 'KuroPaw-Windows-x64.zip'
+          Compress-Archive -Path "$source/KuroPaw.exe","$source/KuroPaw.exe.config" -DestinationPath $zip
+          Expand-Archive -Path $zip -DestinationPath unpacked
+          $exe = (Resolve-Path unpacked/KuroPaw.exe).Path
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $root = [System.Windows.Automation.AutomationElement]::RootElement
+          $app = Start-Process -FilePath $exe -PassThru
+          try {
+            if (!$app.WaitForInputIdle(10000)) { throw 'Startup timed out' }
+            Start-Sleep -Seconds 2
+            $owner = [System.Windows.Automation.PropertyCondition]::new(
+              [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $app.Id)
+            $windows = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $owner)
+            $settings = $windows | Where-Object { $_.Current.Name -eq 'KuroPaw' } | Select-Object -First 1
+            if (!$settings -or $app.HasExited) { throw 'Settings did not open on first launch' }
+            $second = Start-Process -FilePath $exe -PassThru
+            if (!$second.WaitForExit(5000) -or $second.ExitCode -ne 0) { throw 'Second launch failed' }
+            if ($app.HasExited) { throw 'The original process disappeared' }
+            $button = [System.Windows.Automation.PropertyCondition]::new(
+              [System.Windows.Automation.AutomationElement]::NameProperty, '終了')
+            $quit = $settings.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $button)
+            $quit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            if (!$app.WaitForExit(5000) -or $app.ExitCode -ne 0) { throw 'App did not exit cleanly' }
+            Write-Host 'PASS: settings open, a second launch reuses the instance and Quit closes the app.'
+          } finally {
+            if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content -Path "$zip.sha256" -Encoding ascii
+          Get-Content "$zip.sha256"
+      - name: Save the tested ZIP and its checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KuroPaw-Windows-x64
+          path: KuroPaw-Windows-x64.zip*
+          if-no-files-found: error
+          retention-days: 14
