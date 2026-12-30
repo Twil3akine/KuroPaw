@@ -14,6 +14,10 @@ namespace KuroPaw.Tests;
 
 internal static class WindowsChecks
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { internal int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(IntPtr hwnd, int index);
 
@@ -155,7 +159,12 @@ internal static class WindowsChecks
         int expected = 0x80000 | 0x20 | 0x08000000 | 0x80;
         Check((style & expected) == expected, "Transparent no-activate window");
         Check(overlay.RawInput && overlay.Frames >= 3, "Mouse registration and layered animation");
-        Check(WindowFromPoint(new Point(overlay.Left + overlay.Width / 2, overlay.Top + overlay.Height / 2)) != overlay.Handle,
+        // UpdateLayeredWindow moves the native window independently of WinForms' cached bounds.
+        Check(GetWindowRect(overlay.Handle, out var rect), "Read layered window rectangle");
+        var drawn = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
+        Console.WriteLine($"Native window {drawn}, form {overlay.Bounds}, desktop {SystemInformation.VirtualScreen}");
+        Check(drawn.Width >= 36 && SystemInformation.VirtualScreen.IntersectsWith(drawn), "Visible overlay on desktop");
+        Check(WindowFromPoint(new Point(drawn.Left + drawn.Width / 2, drawn.Top + drawn.Height / 2)) != overlay.Handle,
               "Click-through overlay");
         if (overlay.CaptureApplied)
         {
@@ -167,7 +176,7 @@ internal static class WindowsChecks
         overlay.Apply(options);
         if (overlay.CaptureApplied)
             Check(Native.GetWindowDisplayAffinity(overlay.Handle, out uint allowed) && allowed == 0, "Allow captures");
-        settings = overlay.Bounds;
+        settings = drawn;
         overlay.Apply(options);
         Check(!overlay.CatVisible, "Cat obscures settings");
         settings = null;
