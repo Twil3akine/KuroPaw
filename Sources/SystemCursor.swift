@@ -13,6 +13,9 @@ final class SystemCursor {
     private let isVisible: IsVisible
     private var ownsHide = false
     private var checkAfter = -Double.infinity
+    private var arrowGuard: FileHandle?
+    private let guardURL = Bundle.main.url(forAuxiliaryExecutable: "KuroPawCursor")
+    private let guardQueue = DispatchQueue(label: "io.github.twil3akine.KuroPaw.cursor")
 
     init?() {
         // The background opt-in is private and limited to KuroPaw's own
@@ -44,6 +47,7 @@ final class SystemCursor {
         guard allowBackground(true) else { return }
         if CGDisplayHideCursor(CGMainDisplayID()) == .success {
             ownsHide = true
+            if let guardURL, arrowGuard == nil { guardArrow(using: guardURL) }
         } else {
             _ = allowBackground(false)
         }
@@ -51,7 +55,31 @@ final class SystemCursor {
 
     func restore() {
         checkAfter = -.infinity
+        arrowGuard?.closeFile()
+        arrowGuard = nil
         if ownsHide { releaseHide() }
+    }
+
+    private func guardArrow(using url: URL) {
+        // Closing this pipe (even on a crash) tells the helper to restore the
+        // arrow. Keep rapid pause/resume cycles in order without blocking AppKit.
+        let pipe = Pipe()
+        arrowGuard = pipe.fileHandleForWriting
+        let input = pipe.fileHandleForReading
+        guardQueue.async {
+            // A pause may already have closed the other end while we waited.
+            var status = pollfd(fd: input.fileDescriptor, events: Int16(POLLIN), revents: 0)
+            guard poll(&status, 1, 0) == 0 else { return }
+            let helper = Process()
+            helper.executableURL = url
+            helper.standardInput = input
+            do {
+                try helper.run()
+                helper.waitUntilExit()
+            } catch {
+                NSLog("KuroPawCursor: %@", error.localizedDescription)
+            }
+        }
     }
 
     private func releaseHide() {

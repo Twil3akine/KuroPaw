@@ -469,6 +469,15 @@ struct Checks {
         let legacy = try! JSONDecoder().decode(Options.self, from: Data(prior.utf8))
         precondition(legacy.pointer == .paw && legacy.pointerColor == .honey && legacy.appearance.eyes == .sky)
         precondition(legacy.includeInScreenshots && legacy.volume == 10 && legacy.quiet)
+        precondition(legacy.soundEnabled && legacy.playbackVolume == 10)
+        settings.options.volume = 47
+        settings.options.soundEnabled = false
+        let muted = Settings(storage: storage)
+        precondition(!muted.options.soundEnabled && muted.options.playbackVolume == 0)
+        precondition(muted.options.volume == 47)
+        muted.options.soundEnabled = true
+        precondition(Settings(storage: storage).options.playbackVolume == 47)
+        settings.options.soundEnabled = true
         settings.options.pointerColor = .black
         precondition(settings.options.appearance.eyes == .pearl)
         settings.options.appearance.eyes = .sky
@@ -481,12 +490,15 @@ struct Checks {
         settings.paused = true
         let readBack = Settings(storage: storage)
         precondition(settings.options == readBack.options && !readBack.paused)
+        precondition(!readBack.options.soundEnabled && readBack.options.playbackVolume == 0)
+        readBack.options.soundEnabled = true
+        precondition(readBack.options.playbackVolume == Options().volume)
         settings.options.volume = 105
         precondition(Settings(storage: storage).options.volume == Options().volume)
         settings.options.volume = 100
         settings.options.size = -320
         precondition(Settings(storage: storage).options.size == Options().size)
-        print("OK  legacy preferences, saved preferences, transient pause, invalid size fallback")
+        print("OK  legacy preferences, saved volume and mute, transient pause, invalid size fallback")
     }
 
     static func checkPanel() {
@@ -499,14 +511,26 @@ struct Checks {
         settings.options = Options(size: 112, gap: Options.distances.upperBound, napDelay: 0,
                                    pointer: .yarn, volume: 100, includeInScreenshots: true)
         let normal = NSHostingView(rootView: SettingsView(settings: settings, quit: {})).fittingSize
+        settings.options.soundEnabled = false
+        let muted = NSHostingView(rootView: SettingsView(settings: settings, quit: {})).fittingSize
+        precondition(muted == normal)
         settings.paused = true
         let paused = NSHostingView(rootView: SettingsView(settings: settings, quit: {})).fittingSize
-        precondition(normal == paused && normal.width <= 300 && normal.height <= 300)
-        print("OK  compact settings layout, including longest values and pause/resume")
+        settings.options.pointer = .standard
+        let standard = NSHostingView(rootView: SettingsView(settings: settings, quit: {})).fittingSize
+        precondition(normal == paused && normal == standard)
+        precondition((320...360).contains(normal.width) && (360...420).contains(normal.height))
+        print("OK  settings spacing and stable size for long values, mute, pause and standard pointer")
         let cat = DesktopCat()
         var options = Options(volume: 0)
         func visible(_ id: String) -> NSWindow? {
-            app.windows.first { $0.identifier?.rawValue == id && $0.isVisible }
+            let window = app.windows.first { $0.identifier?.rawValue == id && $0.isVisible }
+            if let window {
+                let behavior = window.collectionBehavior
+                precondition(behavior.contains([.stationary, .canJoinAllSpaces, .ignoresCycle]))
+                precondition(behavior.isDisjoint(with: [.transient, .managed]))
+            }
+            return window
         }
         for capture in [false, true, false, true, false] {
             options.includeInScreenshots = capture
@@ -570,6 +594,6 @@ struct Checks {
         precondition(visible("cat") == nil && visible("pointer") != nil)
         cat.stop()
         precondition(visible("pointer") == nil)
-        print("OK  panel click-through, pointer modes, repeated screenshot flags, pause/resume and settings exclusion")
+        print("OK  Mission Control panel flags, click-through, pointers, capture, pause/resume and settings exclusion")
     }
 }

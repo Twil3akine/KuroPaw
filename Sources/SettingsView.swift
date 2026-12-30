@@ -4,9 +4,12 @@ struct SettingsView: View {
     @ObservedObject var settings: Settings
     let quit: () -> Void
 
+    private let labelWidth: CGFloat = 74
+    private let rightToggleWidth: CGFloat = 108
+
     var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
+        VStack(spacing: 10) {
+            HStack(spacing: 0) {
                 Text("目の色")
                 Spacer()
                 ForEach(Eyes.allCases, id: \.self) { eyes in
@@ -20,13 +23,13 @@ struct SettingsView: View {
                 Toggle("影を付ける", isOn: $settings.options.appearance.shading)
                 Spacer()
                 Toggle("白い縁取り", isOn: $settings.options.appearance.outline)
+                    .frame(minWidth: rightToggleWidth, alignment: .leading)
             }
             .toggleStyle(.checkbox)
             .frame(height: 22)
-            Divider()
-            HStack(spacing: 4) {
-                Text("ポインタ").fixedSize()
-                Spacer(minLength: 0)
+            Divider().padding(.vertical, 2)
+            HStack(spacing: 12) {
+                Text("ポインタ").frame(width: labelWidth, alignment: .leading)
                 Picker("ポインタ", selection: $settings.options.pointer) {
                     Text("標準").tag(PointerMark.standard)
                     Text("点").tag(PointerMark.dot)
@@ -42,7 +45,7 @@ struct SettingsView: View {
                 Spacer(minLength: 0)
                 ForEach(PointerColor.allCases, id: \.self) { color in
                     swatch(color.color, title: "ポインタの色、" + color.title,
-                           selected: settings.options.pointerColor == color, width: 24) {
+                           selected: settings.options.pointerColor == color) {
                         settings.options.pointerColor = color
                     }
                 }
@@ -50,8 +53,9 @@ struct SettingsView: View {
             .disabled(settings.options.pointer == .standard)
             slider("猫との距離", value: $settings.options.gap, range: Options.distances)
                 .help("左に動かすと猫がポインタに近づき、右に動かすと離れます。")
+            Divider().padding(.vertical, 2)
             slider("効果音", value: $settings.options.volume, range: Options.volumes, isVolume: true)
-                .help("0で消音します。音量を調整して指を離すと、鳴き声を試聴できます。")
+                .help("チェックを外すと音量を覚えたまま消音します。音量を調整して指を離すと、鳴き声を試聴できます。")
             HStack {
                 Text("お昼寝まで")
                 Spacer()
@@ -69,10 +73,11 @@ struct SettingsView: View {
                 Spacer()
                 Toggle("動きを控えめに", isOn: $settings.options.quiet)
                     .help("歩いたり転がったりせずに、カーソルに付いていきます。")
+                    .frame(minWidth: rightToggleWidth, alignment: .leading)
             }
             .toggleStyle(.checkbox)
             .frame(height: 22)
-            Divider()
+            Divider().padding(.vertical, 2)
             HStack {
                 Button {
                     settings.paused.toggle()
@@ -88,29 +93,38 @@ struct SettingsView: View {
                 Spacer()
                 Button("終了", action: quit)
                     .keyboardShortcut("q", modifiers: .command)
+                    .frame(width: 66, alignment: .trailing)
             }
             .font(.callout)
             .buttonStyle(.plain)
             .frame(height: 22)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
-        .frame(width: 280)
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .frame(width: 336)
         .fixedSize()
     }
 
     private func slider(_ text: String, value: Binding<Double>, range: ClosedRange<Double>,
                         isVolume: Bool = false) -> some View {
         let amount = Int(value.wrappedValue)
-        let label = isVolume ? (amount == 0 ? "消音" : "\(amount)%") : "\(amount) pt"
-        return HStack(spacing: 8) {
-            Text(text).frame(width: 62, alignment: .leading)
+        let label = isVolume ? (settings.options.soundEnabled ? "\(amount)%" : "消音") : "\(amount) pt"
+        return HStack(spacing: 12) {
+            if isVolume {
+                Toggle(text, isOn: $settings.options.soundEnabled)
+                    .toggleStyle(.checkbox)
+                    .fixedSize()
+                    .frame(width: labelWidth, alignment: .leading)
+            } else {
+                Text(text).frame(width: labelWidth, alignment: .leading)
+            }
             Slider(value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0.rounded() }),
                    in: range, onEditingChanged: { editing in
-                       if isVolume && !editing { settings.previewSound?() }
+                       if isVolume && !editing && settings.options.soundEnabled { settings.previewSound?() }
                    })
-                .accessibilityLabel(text)
+                .disabled(isVolume && settings.options.muted)
+                .accessibilityLabel(isVolume ? "効果音の音量" : text)
                 .accessibilityValue(isVolume ? label : "\(amount)ポイント")
             Text(label)
                 .font(.callout.monospacedDigit())
@@ -120,7 +134,7 @@ struct SettingsView: View {
         .frame(height: 22)
     }
 
-    private func swatch(_ color: Int, title: String, selected: Bool, width: CGFloat = 26,
+    private func swatch(_ color: Int, title: String, selected: Bool,
                         action: @escaping () -> Void) -> some View {
         let dark = color == PointerColor.black.color
         return Button(action: action) {
@@ -136,7 +150,7 @@ struct SettingsView: View {
                     Circle().stroke(.primary, lineWidth: 1.4).frame(width: 23, height: 23)
                 }
             }
-            .frame(width: width, height: 26)
+            .frame(width: 30, height: 26)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

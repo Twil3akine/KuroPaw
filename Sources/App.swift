@@ -34,6 +34,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             events.addObserver(self, selector: #selector(wake), name: name, object: nil)
         }
+        settings.paused = CommandLine.arguments.contains("--paused")
         settings.onChange = { [weak self] in self?.update() }
         settings.previewSound = { [weak self] in self?.cat.previewSound() }
         update()

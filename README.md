@@ -2,15 +2,17 @@
 
 <p align="center">
   <a href="https://github.com/Twil3akine/KuroPaw/releases/latest/download/KuroPaw-macOS-arm64.zip"><strong>Mac版をダウンロード</strong></a>
-  &nbsp; · &nbsp; <a href="https://github.com/Twil3akine/KuroPaw/releases/tag/v1.0.3">1.0.3の変更点</a>
+  &nbsp; · &nbsp; <a href="https://github.com/Twil3akine/KuroPaw/releases/tag/v1.0.4">1.0.4の変更点</a>
   &nbsp; · &nbsp; <a href="#build">ソースからビルド</a>
 </p>
 
 KuroPawは黒猫がデスクトップでマウスを追いかけるMacアプリです。マウスを止めると、猫はその場で座り、やがて丸くなって眠ります。猫がボタンや文字に重なっても、そのままクリックできます。
 
+**1.0.4ではMission Controlでデスクトップを選ぶ間も猫と毛糸玉が見えるようになりました。** [設定画面](#settings)の行間を広げ、音量を変えずに効果音をオン・オフできるようにしました。
+
 ## はじめに
 
-配布版はmacOS 14以降を搭載したAppleシリコンのMac用です。
+配布版はmacOS 14以降を搭載したAppleシリコンのMac用です。通常は下の手順で始められます。アニメーション付きの矢印が毛糸玉に重なる場合は、[専用の配布版](#animated-arrow)もあります。
 
 1. [ZIPファイル](https://github.com/Twil3akine/KuroPaw/releases/latest/download/KuroPaw-macOS-arm64.zip)を展開し、`KuroPaw.app` を「アプリケーション」フォルダに移します。自分だけで使う場合は `~/Applications` に置いても構いません。
 2. KuroPawを開きます。[Raycast](https://manual.raycast.com/applications)をお使いの場合は、`KuroPaw` と入力してアプリを選び、Returnキーを押します。
@@ -37,7 +39,7 @@ KuroPawは黒猫がデスクトップでマウスを追いかけるMacアプリ�
 
 左クリックでは少し高い「ポッ」、右クリックでは少し低い「ポコッ」という音が鳴ります。ダブルクリックでは2回、長押しでは押したときに1回だけです。猫が転がる音や鳴き声の途中でも、クリック音が聞こえます。
 
-[クリック音のサンプル（MP3・約3秒）](https://raw.githubusercontent.com/Twil3akine/KuroPaw/v1.0.3/docs/clicks.mp3)では、左クリック、右クリック、左のダブルクリック、猫が転がっている間の右クリックを順に聞けます。
+[クリック音のサンプル（MP3・約3秒）](https://raw.githubusercontent.com/Twil3akine/KuroPaw/v1.0.4/docs/clicks.mp3)では、左クリック、右クリック、左のダブルクリック、猫が転がっている間の右クリックを順に聞けます。
 
 ## ポインタを選ぶ
 
@@ -67,14 +69,23 @@ KuroPawは黒猫がデスクトップでマウスを追いかけるMacアプリ�
 
 数値は猫とポインタの間に追加する余白です。猫の大きさや向き、画面の端までの距離によって、見た目の間隔は変わります。
 
+<a id="settings"></a>
+
 ## 設定と一時停止
 
 メニューバーの猫をクリックすると設定が開きます。アイコンが見つからないときは、FinderやRaycastからもう一度KuroPawを開いてください。アプリを閉じるには設定画面の右下にある「終了」をクリックします。
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png">
+    <img src="docs/settings-light.png" width="336" alt="設定画面。猫の見た目、ポインタ、効果音と動作の順に設定できます。">
+  </picture>
+</p>
+
 | 設定 | できること |
 | --- | --- |
 | 目の色・大きさ | 目の色を4色から選び、猫の大きさを調整できます。影や白い縁取りも切り替えられます。 |
-| 効果音 | 初期音量は30%です。スライダから指を離すと鳴き声を試聴できます。0%で消音になり、Macの音量は変わりません。 |
+| 効果音 | チェックを外すとすべての効果音が止まり、入れ直すと前の音量に戻ります。スライダから指を離すと鳴き声を試聴できます。0%からオンにすると初期音量の30%に戻ります。Macの音量は変わりません。 |
 | お昼寝まで | 初期設定は10秒です。「眠らない」を選んでも、猫は座ったり伏せたりします。 |
 | 動きを控えめに | 猫が歩いたり転がったりせずにマウスについてきます。毛糸玉の回転と糸の揺れも止まります。 |
 | スクショに写す | 初期設定はオフです。オンにすると、画面全体や選択範囲のスクリーンショットに猫とポインタが写ります。ほかのアプリのウインドウだけを撮る場合は対象外です。 |
@@ -100,9 +111,15 @@ open build/KuroPaw.app
 
 [猫](Sources/CatArt.swift)と[ポインタ](Sources/Pointer.swift)をSwiftとCore Graphicsで描き、[マウスの移動やクリック、スクロール](Sources/Desktop.swift)に合わせて動かします。設定はMac内に保存します。外部にデータを送信せず、ログイン時の自動起動も設定しません。
 
-### デスクトップを選ぶ画面で標準の矢印が見えるのはなぜですか？
+<a id="animated-arrow"></a>
 
-KuroPawはMacのカーソルを隠し、猫とポインタを[透明なウインドウ](Sources/Desktop.swift)に描いています。このウインドウは[Mission Controlを開くと隠れる設定](https://developer.apple.com/documentation/appkit/nswindow/collectionbehavior-swift.struct/transient)です。デスクトップの一覧では猫や毛糸玉が消え、標準の矢印が見えることがあります。
+### Mission Controlで矢印が重なるときは
+
+猫と毛糸玉は[透明なウインドウ](Sources/Desktop.swift)に描き、[Mission Controlを開いても表示が続く設定](https://developer.apple.com/documentation/appkit/nswindow/collectionbehavior-swift.struct/stationary)にしています。デスクトップを選んでいる間は、macOSが元の矢印を再表示することがあります。
+
+アニメーション付きの矢印を使っている方は、[専用版のZIP](https://github.com/Twil3akine/KuroPaw/releases/download/v1.0.4/KuroPaw-macOS-arm64-animated-arrow.zip)を選べます。通常版を終了し、展開したアプリと入れ替えてください。静止した矢印には効果がありません。
+
+専用版では「点」「肉球」「毛糸玉」を使う間、[補助プログラム](Tools/CursorGuard.swift)がMac全体のアニメーション付き矢印を小さな点に差し替えます。「標準」に切り替えるか、KuroPawを一時停止・終了すると元の絵柄に戻ります。補助プログラムも強制終了して点が残った場合は、カーソルのテーマを適用し直してください。ソースから専用版を作るには `KUROPAW_ANIMATED_ARROW=1 ./build.sh` を実行します。
 
 ほかのアプリの上でカーソルを隠すため、[Core Graphicsの機能](https://developer.apple.com/documentation/coregraphics/cgdisplayhidecursor%28_%3A%29)と[macOSの非公開設定](https://www.acheron.fail/posts/pixel-picker/)を併用しています。[この設定](Sources/SystemCursor.swift)はKuroPawの実行中だけ有効です。macOSの更新によっては、元のカーソルが表示されたままになることがあります。
 

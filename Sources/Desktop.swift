@@ -93,8 +93,9 @@ final class DesktopCat {
         panel.isExcludedFromWindowsMenu = true
         panel.isReleasedWhenClosed = false
         panel.isRestorable = false
+        // Keep all three overlays out of Mission Control's window layout, but visible.
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications,
-                                    .transient, .ignoresCycle]
+                                    .stationary, .ignoresCycle]
         // Keep the click point above menus, but pass the loose yarn behind the cat.
         switch id {
         case "pointer": panel.level = .init(rawValue: Int(CGWindowLevelForKey(.cursorWindow)) - 1)
@@ -128,7 +129,7 @@ final class DesktopCat {
         }
         options = newOptions
         guard enabled else { stop(); return }
-        effects.setVolume(options.volume)
+        effects.setVolume(options.playbackVolume)
         marker.mark = options.pointer
         marker.tint = options.pointerColor
         thread.tint = options.pointerColor

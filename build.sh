@@ -15,6 +15,11 @@ xcrun swiftc -swift-version 6 -O -whole-module-optimization \
 iconutil -c icns "$tmp/KuroPaw.iconset" -o "$app/Contents/Resources/KuroPaw.icns"
 xcrun swiftc -swift-version 6 -O -whole-module-optimization -target "$(uname -m)-apple-macosx14.0" \
   Sources/*.swift -o "$app/Contents/MacOS/KuroPaw"
+if [[ ${KUROPAW_ANIMATED_ARROW:-0} == 1 ]]; then
+  helper="$app/Contents/MacOS/KuroPawCursor"
+  xcrun swiftc -swift-version 6 -O -target "$(uname -m)-apple-macosx14.0" Tools/CursorGuard.swift -o "$helper"
+  codesign --force --sign - --timestamp=none "$helper"
+fi
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict "$app"
 if [[ -e "$dest/KuroPaw.app" ]]; then

@@ -42,7 +42,18 @@ struct Options: Equatable, Codable {
     var pointer = PointerMark.dot
     var pointerColor = PointerColor.honey
     var volume = 30.0
+    var muted = false
     var includeInScreenshots = false
+
+    var soundEnabled: Bool {
+        get { !muted && volume > 0 }
+        set {
+            muted = !newValue
+            if newValue && volume == 0 { volume = Options().volume }
+        }
+    }
+
+    var playbackVolume: Double { soundEnabled ? volume : 0 }
 
     static let sizes = 36.0...112.0
     static let distances = 0.0...72.0
@@ -63,6 +74,7 @@ extension Options {
         pointer = try values.decodeIfPresent(PointerMark.self, forKey: .pointer) ?? pointer
         pointerColor = try values.decodeIfPresent(PointerColor.self, forKey: .pointerColor) ?? pointerColor
         volume = try values.decodeIfPresent(Double.self, forKey: .volume) ?? volume
+        muted = try values.decodeIfPresent(Bool.self, forKey: .muted) ?? muted
         includeInScreenshots = try values.decodeIfPresent(Bool.self, forKey: .includeInScreenshots) ?? includeInScreenshots
     }
 }
