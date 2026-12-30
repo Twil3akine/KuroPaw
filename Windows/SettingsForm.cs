@@ -107,7 +107,7 @@ internal sealed class SettingsForm : Form
     }
 
     private void Caption(string text, int y) =>
-        Put(new Label { Text = text, TextAlign = ContentAlignment.MiddleLeft }, 24, y, 104, 32);
+        Put(new Label { Text = text, TextAlign = ContentAlignment.MiddleLeft }, 24, y, 98, 32);
 
     private void Divider(int y) =>
         Put(new Panel { BackColor = SystemColors.ControlLight }, 24, y, 372, 1);

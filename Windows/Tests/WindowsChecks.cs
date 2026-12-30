@@ -46,7 +46,7 @@ internal static class WindowsChecks
     private static void Artwork(string output)
     {
         using var cat = new CatArt();
-        using var sheet = new Bitmap(960, 608, PixelFormat.Format32bppPArgb);
+        using var sheet = new Bitmap(960, 672, PixelFormat.Format32bppPArgb);
         using var g = Graphics.FromImage(sheet);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.Half;
@@ -71,7 +71,7 @@ internal static class WindowsChecks
         {
             options.Color = i;
             var ball = new YarnPose { Roll = 2 * i, Bearing = -0.25, Wave = 1 };
-            var center = new Point(35 + i * 136, 570);
+            var center = new Point(35 + i * 136, 620);
             PointerArt.Draw(g, center, 2.5, options, ball, true);
             PointerArt.Draw(g, center, 2.5, options, ball, false);
         }

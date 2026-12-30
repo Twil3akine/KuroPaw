@@ -32,7 +32,7 @@ internal static class Behavior
         {
             double angle = i * PI / 8;
             var o = new Options { Pointer = pointer, NapDelay = 5 };
-            var m = new Motion(0);
+            var m = new Motion(-1.215);
             for (int n = 80; n > 0; n--)
             {
                 var position = new Point(Origin.X - (int)Round(6 * n * Sin(angle)), Origin.Y - (int)Round(6 * n * Cos(angle)));
