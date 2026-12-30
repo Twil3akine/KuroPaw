@@ -69,7 +69,7 @@ jobs:
             # WinForms buttons in the hosted session do not expose UIA InvokePattern.
             $handle = [IntPtr]$quit.Current.NativeWindowHandle
             if (!$handle -or $quit.Current.ProcessId -ne $app.Id) { throw 'Quit button is missing' }
-            $quit.SetFocus()
+            Write-Host "Quit control $($quit.Current.ClassName), handle $handle"
             foreach ($message in 0x100, 0x101) {
               if (![Buttons]::PostMessageW($handle, $message, 32, 0)) { throw 'Cannot press Space on Quit' }
             }
@@ -77,6 +77,26 @@ jobs:
             Write-Host 'PASS: settings open, a second launch reuses the instance and Quit closes the app.'
           } finally {
             if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+          }
+          # The helper is only exercised on this isolated GitHub-hosted desktop.
+          $info = [Diagnostics.ProcessStartInfo]::new($exe, '--cursor-guard')
+          $info.UseShellExecute = $false
+          $info.RedirectStandardInput = $true
+          $info.CreateNoWindow = $true
+          foreach ($mode in 'disconnect', 'timeout') {
+            $guard = [Diagnostics.Process]::Start($info)
+            try {
+              $pipe = $guard.StandardInput.BaseStream
+              $pipe.WriteByte(1)
+              $pipe.Flush()
+              if ($guard.WaitForExit(800)) { throw "Cursor helper exited early with $($guard.ExitCode)" }
+              if ($mode -eq 'disconnect') { $guard.StandardInput.Close() }
+              if (!$guard.WaitForExit(4000) -or $guard.ExitCode -ne 0) { throw "Guard failed on $mode" }
+              Write-Host "PASS: cursor helper exits cleanly on $mode."
+            } finally {
+              $guard.StandardInput.Close()
+              $guard.Dispose()
+            }
           }
           $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
           "$hash  $zip" | Set-Content -Path "$zip.sha256" -Encoding ascii
