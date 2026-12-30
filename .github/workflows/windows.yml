@@ -63,16 +63,35 @@ jobs:
             $second = Start-Process -FilePath $exe -PassThru
             if (!$second.WaitForExit(5000) -or $second.ExitCode -ne 0) { throw 'Second launch failed' }
             if ($app.HasExited) { throw 'The original process disappeared' }
-            $button = [System.Windows.Automation.PropertyCondition]::new(
-              [System.Windows.Automation.AutomationElement]::NameProperty, '終了')
-            $quit = $settings.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $button)
-            # WinForms buttons in the hosted session do not expose UIA InvokePattern.
-            $handle = [IntPtr]$quit.Current.NativeWindowHandle
-            if (!$handle -or $quit.Current.ProcessId -ne $app.Id) { throw 'Quit button is missing' }
-            Write-Host "Quit control $($quit.Current.ClassName), handle $handle"
-            foreach ($message in 0x100, 0x101) {
-              if (![Buttons]::PostMessageW($handle, $message, 32, 0)) { throw 'Cannot press Space on Quit' }
+            function Invoke-KuroPawControl([string]$label) {
+              $byName = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $label)
+              $control = $settings.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byName)
+              # Hosted WinForms controls do not always expose UIA InvokePattern.
+              $handle = [IntPtr]$control.Current.NativeWindowHandle
+              if (!$handle -or $control.Current.ProcessId -ne $app.Id) { throw "Missing control $label" }
+              foreach ($message in 0x100, 0x101) {
+                if (![Buttons]::PostMessageW($handle, $message, 32, 0)) { throw "Cannot press Space on $label" }
+              }
             }
+            function Test-KuroPawCursorHelper([bool]$expected) {
+              for ($i = 0; $i -lt 12; $i++) {
+                Start-Sleep -Milliseconds 200
+                $helpers = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id) AND Name = 'KuroPaw.exe'")
+                if ($helpers.Count -eq [int]$expected) { return }
+              }
+              throw "Unexpected number of cursor helpers: $($helpers.Count)"
+            }
+            Invoke-KuroPawControl '毛糸玉'
+            Test-KuroPawCursorHelper $true
+            Invoke-KuroPawControl '一時停止'
+            Test-KuroPawCursorHelper $false
+            Invoke-KuroPawControl '再開'
+            Test-KuroPawCursorHelper $true
+            Invoke-KuroPawControl '標準'
+            Test-KuroPawCursorHelper $false
+            Write-Host 'PASS: yarn, pause, resume and standard control cursor visibility in the packaged app.'
+            Invoke-KuroPawControl '終了'
             if (!$app.WaitForExit(5000) -or $app.ExitCode -ne 0) { throw 'App did not exit cleanly' }
             Write-Host 'PASS: settings open, a second launch reuses the instance and Quit closes the app.'
           } finally {
@@ -99,7 +118,7 @@ jobs:
             }
           }
           $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-          "$hash  $zip" | Set-Content -Path "$zip.sha256" -Encoding ascii
+          "$hash  $zip`n" | Set-Content -Path "$zip.sha256" -Encoding ascii -NoNewline
           Get-Content "$zip.sha256"
       - name: Save the tested ZIP and its checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

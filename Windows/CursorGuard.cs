@@ -26,6 +26,7 @@ internal sealed class CursorGuard : IDisposable
         using var input = Console.OpenStandardInput();
         if (!MagInitialize()) return 1;
         bool hidden = false;
+        int status = 0;
         try
         {
             var signal = new byte[1];
@@ -35,18 +36,18 @@ internal sealed class CursorGuard : IDisposable
                 if (!read.Wait(1800) || read.Result != 1 || signal[0] != 1) break;
                 if (!hidden)
                 {
-                    if (!MagShowSystemCursor(false)) return 1;
+                    if (!MagShowSystemCursor(false)) { status = 1; break; }
                     hidden = true;
                 }
             }
-            return 0;
         }
-        catch (Exception e) when (e is IOException or AggregateException) { return 1; }
+        catch (Exception e) when (e is IOException or AggregateException) { status = 1; }
         finally
         {
-            if (hidden) MagShowSystemCursor(true);
+            if (hidden && !MagShowSystemCursor(true)) status = 1;
             MagUninitialize();
         }
+        return status;
     }
 
     internal void Update(bool custom, double now)
