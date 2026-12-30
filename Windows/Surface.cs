@@ -38,7 +38,7 @@ internal sealed class Surface : IDisposable
         graphics.PixelOffsetMode = PixelOffsetMode.Half;
     }
 
-    internal void Present(IntPtr window, Rectangle frame, Pose pose, Point point, YarnPose yarn, Options o, double scale)
+    internal void Present(IntPtr window, Rectangle frame, Pose pose, Point point, YarnPose yarn, Options o, double scale, bool showCat)
     {
         var area = frame;
         if (o.Pointer != PointerMark.Standard)
@@ -51,7 +51,7 @@ internal sealed class Surface : IDisposable
         point.Offset(-area.X, -area.Y);
         graphics.Clear(Color.Transparent);
         PointerArt.Draw(graphics, point, scale, o, yarn, true);
-        cat.Draw(graphics, frame, o, pose);
+        if (showCat) cat.Draw(graphics, frame, o, pose);
         PointerArt.Draw(graphics, point, scale, o, yarn, false);
         graphics.Flush(FlushIntention.Sync);
         var position = area.Location;

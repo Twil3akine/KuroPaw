@@ -146,7 +146,8 @@ internal static class WindowsChecks
     private static void Desktop()
     {
         var options = new Options { Muted = true };
-        using var overlay = new Overlay(options, _ => false);
+        Rectangle? settings = null;
+        using var overlay = new Overlay(options, () => settings);
         overlay.Warning += message => Console.WriteLine("Notice: " + message);
         overlay.Start();
         Pump(520);
@@ -166,6 +167,13 @@ internal static class WindowsChecks
         overlay.Apply(options);
         if (overlay.CaptureApplied)
             Check(Native.GetWindowDisplayAffinity(overlay.Handle, out uint allowed) && allowed == 0, "Allow captures");
+        settings = overlay.Bounds;
+        overlay.Apply(options);
+        Check(!overlay.CatVisible, "Cat obscures settings");
+        settings = null;
+        overlay.Apply(options);
+        Check(overlay.CatVisible, "Cat did not return after settings closed");
+        Console.WriteLine("PASS: keep the cat clear of settings, then restore it.");
         overlay.Pause(true);
         int frames = overlay.Frames;
         Pump(180);

@@ -14,7 +14,7 @@ internal sealed class Overlay : Form
     private readonly Effects effects = new();
     private readonly Surface surface = new();
     private readonly CursorGuard cursorGuard = new();
-    private readonly Func<Point, bool> overSettings;
+    private readonly Func<Rectangle?> settingsBounds;
     private Motion motion = new(0);
     private YarnMotion yarn = new();
     private Options options;
@@ -26,14 +26,15 @@ internal sealed class Overlay : Form
     private bool? capture;
     internal bool RawInput { get; private set; }
     internal bool CaptureApplied { get; private set; }
+    internal bool CatVisible { get; private set; }
     internal int Frames { get; private set; }
     internal event Action<string> Warning;
     private double Now => clock.Elapsed.TotalSeconds;
 
-    internal Overlay(Options options, Func<Point, bool> overSettings)
+    internal Overlay(Options options, Func<Rectangle?> settingsBounds)
     {
         this.options = options;
-        this.overSettings = overSettings;
+        this.settingsBounds = settingsBounds;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         Location = new Point(-16000, -16000);
@@ -145,11 +146,13 @@ internal sealed class Overlay : Form
         }
         var sample = motion.Sample(now, point, screen, options, scale);
         var ball = options.Pointer == PointerMark.Yarn && !options.Quiet ? yarn.Sample(now, point, scale) : default;
-        surface.Present(Handle, sample.Frame, sample.Pose, point, ball, options, scale);
+        var panel = settingsBounds();
+        CatVisible = !panel.HasValue || (!panel.Value.Contains(point) && !panel.Value.IntersectsWith(sample.Frame));
+        surface.Present(Handle, sample.Frame, sample.Pose, point, ball, options, scale, CatVisible);
         Frames++;
         if (Frames % 60 == 1) SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
         cursorGuard.Update(options.Pointer != PointerMark.Standard, now);
-        effects.Play(sample.Sound, now, options.PlaybackVolume);
+        if (CatVisible) effects.Play(sample.Sound, now, options.PlaybackVolume);
         timer.Interval = motion.Interval(now);
     }
 
@@ -157,7 +160,7 @@ internal sealed class Overlay : Form
     {
         if (mask == motion.Pressed) return;
         var cue = motion.Buttons(mask, now);
-        if (!overSettings(point)) effects.Play(cue, now, options.PlaybackVolume);
+        if (settingsBounds()?.Contains(point) != true) effects.Play(cue, now, options.PlaybackVolume);
     }
 
     protected override void WndProc(ref Message message)
@@ -182,7 +185,7 @@ internal sealed class Overlay : Form
                         if ((mouse.Buttons & (1 << (2 * i))) != 0) HandleButtons(motion.Pressed | (1 << i), now, point);
                         if ((mouse.Buttons & (2 << (2 * i))) != 0) HandleButtons(motion.Pressed & ~(1 << i), now, point);
                     }
-                    if ((mouse.Buttons & 0xc00) != 0 && !overSettings(point)) motion.Scroll(mouse.Wheel, now);
+                    if ((mouse.Buttons & 0xc00) != 0 && settingsBounds()?.Contains(point) != true) motion.Scroll(mouse.Wheel, now);
                 }
             }
         }

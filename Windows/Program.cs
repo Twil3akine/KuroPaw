@@ -53,7 +53,8 @@ internal sealed class TrayApp : ApplicationContext
         bool firstLaunch = !File.Exists(Options.FilePath);
         options = Options.Load(Options.FilePath);
         panel = new SettingsForm(options, icon);
-        overlay = new Overlay(options, p => panel.Visible && panel.Bounds.Contains(p));
+        overlay = new Overlay(options, () =>
+            panel.Visible && panel.WindowState != FormWindowState.Minimized ? panel.Bounds : null);
         tray.Icon = icon;
         tray.Text = "KuroPaw";
         tray.MouseClick += (_, e) =>
