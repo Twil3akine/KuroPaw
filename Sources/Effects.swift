@@ -3,6 +3,8 @@ import Foundation
 
 enum SoundCue: String, CaseIterable {
     case left = "Left", right = "Right", roll = "Roll", chirp = "Chirp", meow = "Meow"
+
+    var isClick: Bool { self == .left || self == .right }
 }
 
 struct SoundTiming {
@@ -10,11 +12,11 @@ struct SoundTiming {
     private var nextRoll = -Double.infinity
     private var nextCall = -Double.infinity
 
-    mutating func accept(_ cue: SoundCue, at now: Double) -> Bool {
-        guard now >= readyAt else { return false }
+    mutating func accept(_ cue: SoundCue, at now: Double, gesturePlaying: Bool = false) -> Bool {
+        guard cue.isClick || (!gesturePlaying && now >= readyAt) else { return false }
         switch cue {
         case .left, .right:
-            readyAt = now + 0.1
+            return true
         case .roll:
             guard now >= nextRoll else { return false }
             nextRoll = now + 1.2
@@ -28,11 +30,13 @@ struct SoundTiming {
     }
 }
 
-@MainActor
-final class Effects {
+// Starting the output device can block. After init, only this serial queue
+// accesses the players and their state, in the order events arrived.
+final class Effects: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "io.github.twil3akine.KuroPaw.effects", qos: .userInitiated)
     private var players: [SoundCue: AVAudioPlayer] = [:]
     private var timing = SoundTiming()
-    private var current: AVAudioPlayer?
+    private var gesture: AVAudioPlayer?
     private var volume: Float = 0
 
     init(directory: URL? = Bundle.main.resourceURL) {
@@ -44,32 +48,42 @@ final class Effects {
     }
 
     func setVolume(_ percent: Double) {
-        volume = Float(unit(percent / 100))
-        if volume == 0 { stop() }
-        current?.volume = volume
+        queue.async { [self] in
+            volume = Float(unit(percent / 100))
+            if volume == 0 { silence(); return }
+            for player in players.values where player.isPlaying { player.volume = volume }
+        }
     }
 
     func play(_ cue: SoundCue, at now: Double) {
-        guard volume > 0, let player = players[cue], current?.isPlaying != true,
-              timing.accept(cue, at: now) else { return }
-        start(player)
+        queue.async { [self] in
+            guard volume > 0, let player = players[cue],
+                  timing.accept(cue, at: now, gesturePlaying: gesture?.isPlaying == true) else { return }
+            start(player, for: cue)
+        }
     }
 
     func preview() {
-        guard volume > 0, let player = players[.chirp] else { return }
-        current?.stop()
-        start(player)
+        queue.async { [self] in
+            guard volume > 0, let player = players[.chirp] else { return }
+            gesture?.stop()
+            start(player, for: .chirp)
+        }
     }
 
-    private func start(_ player: AVAudioPlayer) {
+    private func start(_ player: AVAudioPlayer, for cue: SoundCue) {
         player.volume = volume
-        player.currentTime = 0
-        if player.play() { current = player }
+        if player.currentTime > 0 { player.currentTime = 0 }
+        if player.play(), !cue.isClick { gesture = player }
     }
 
     func stop() {
-        current?.stop()
-        current = nil
+        queue.async { [self] in silence() }
+    }
+
+    private func silence() {
+        for player in players.values { player.stop() }
+        gesture = nil
         timing = SoundTiming()
     }
 }

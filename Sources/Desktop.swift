@@ -183,8 +183,9 @@ final class DesktopCat {
         let now = CACurrentMediaTime()
         switch event.type {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-            motion.buttons((1 << event.buttonNumber) & 7, at: now)
-        case .leftMouseUp, .rightMouseUp, .otherMouseUp: motion.buttons(0, at: now)
+            updateButtons(motion.pressed | ((1 << event.buttonNumber) & 7), at: now)
+        case .leftMouseUp, .rightMouseUp, .otherMouseUp:
+            updateButtons(motion.pressed & ~(1 << event.buttonNumber), at: now)
         case .scrollWheel:
             if event.momentumPhase.isEmpty {
                 let value = event.scrollingDeltaY == 0 ? event.scrollingDeltaX : event.scrollingDeltaY
@@ -197,6 +198,12 @@ final class DesktopCat {
         } else if options.pointer != .standard {
             updatePointer(at: NSEvent.mouseLocation, now: now)
         }
+    }
+
+    private func updateButtons(_ mask: Int, at now: Double) {
+        guard let cue = motion.buttons(mask, at: now),
+              excludedFrame?()?.contains(NSEvent.mouseLocation) != true else { return }
+        effects.play(cue, at: now)
     }
 
     private func updatePointer(at point: CGPoint, now: Double) {
@@ -259,7 +266,7 @@ final class DesktopCat {
             schedule(fps: 6)
             return
         }
-        motion.buttons(NSEvent.pressedMouseButtons & 7, at: now)
+        updateButtons(NSEvent.pressedMouseButtons & 7, at: now)
         let placement = motion.sample(at: now, pointer: point, within: screen.visible, options: options)
         schedule(fps: motion.frameRate(at: now))
         let excluded = excludedFrame?()

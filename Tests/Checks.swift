@@ -276,16 +276,21 @@ struct Checks {
         precondition(sample(0) == nil)
         for mask in [1, 2, 4] {
             let t = Double(mask)
-            cat.buttons(mask, at: t)
-            precondition(sample(t) == (mask == 2 ? .right : .left))
-            cat.buttons(mask, at: t + 0.05)
+            precondition(cat.buttons(mask, at: t) == (mask == 2 ? .right : .left))
+            precondition(sample(t) == nil)
+            precondition(cat.buttons(mask, at: t + 0.05) == nil)
             precondition(sample(t + 0.1) == nil)
-            cat.buttons(0, at: t + 0.2)
+            precondition(cat.buttons(0, at: t + 0.2) == nil)
             precondition(sample(t + 0.23) == nil)
         }
-        cat.buttons(1, at: 5)
-        cat.buttons(0, at: 5.005)
-        precondition(sample(5.02) == .left)
+        // Both edges can arrive before a frame, even with reduced motion.
+        precondition(cat.buttons(1, at: 5) == .left)
+        precondition(cat.buttons(0, at: 5.005) == nil)
+        precondition(cat.buttons(1, at: 5.012) == .left)
+        precondition(sample(5.02, quiet: true) == nil)
+        precondition(cat.buttons(3, at: 5.04) == .right)
+        precondition(cat.buttons(2, at: 5.05) == nil)
+        precondition(cat.buttons(0, at: 5.06) == nil)
         cat.scroll(1, at: 6)
         precondition(sample(6.01) == .roll)
         cat.scroll(3, at: 6.18)
@@ -303,16 +308,23 @@ struct Checks {
             precondition(calls == (steps == 4 ? [.chirp] : [.meow]))
         }
         var timing = SoundTiming()
-        precondition(timing.accept(.left, at: 0) && !timing.accept(.right, at: 0.01))
-        precondition(timing.accept(.roll, at: 1) && !timing.accept(.roll, at: 1.7))
-        precondition(timing.accept(.meow, at: 2) && !timing.accept(.chirp, at: 4))
+        precondition(timing.accept(.left, at: 0) && timing.accept(.right, at: 0.01))
+        precondition(timing.accept(.left, at: 0.08))
+        precondition(timing.accept(.roll, at: 1))
+        precondition(timing.accept(.left, at: 1.02, gesturePlaying: true))
+        precondition(timing.accept(.right, at: 1.15, gesturePlaying: true))
+        precondition(!timing.accept(.chirp, at: 1.2) && !timing.accept(.roll, at: 1.7))
+        precondition(timing.accept(.meow, at: 2))
+        precondition(timing.accept(.right, at: 2.2, gesturePlaying: true))
+        precondition(!timing.accept(.roll, at: 2.5, gesturePlaying: true))
+        precondition(!timing.accept(.chirp, at: 4))
         precondition(timing.accept(.chirp, at: 5.01))
         for cue in SoundCue.allCases {
             let file = URL(fileURLWithPath: "Resources/\(cue.rawValue).wav")
             let audio = try! AVAudioPlayer(contentsOf: file)
             precondition(audio.duration > 0.05 && audio.duration <= 0.41 && audio.numberOfChannels == 1)
         }
-        print("OK  all five effect files, short clicks, holds, scroll, shake, cooldowns and quiet mode")
+        print("OK  five effects, rapid clicks during rolls and calls, holds, releases and quiet mode")
     }
 
     static func checkPointer() {

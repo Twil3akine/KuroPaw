@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/Twil3akine/KuroPaw/releases/latest/download/KuroPaw-macOS-arm64.zip"><strong>Mac版をダウンロード</strong></a>
-  &nbsp; · &nbsp; <a href="https://github.com/Twil3akine/KuroPaw/releases/tag/v1.0.2">1.0.2の変更点</a>
+  &nbsp; · &nbsp; <a href="https://github.com/Twil3akine/KuroPaw/releases/tag/v1.0.3">1.0.3の変更点</a>
   &nbsp; · &nbsp; <a href="#build">ソースからビルド</a>
 </p>
 
@@ -32,6 +32,12 @@ KuroPawは黒猫がデスクトップでマウスを追いかけるMacアプリ�
 | 左右に何度も振る | びっくりして、さらに振るとひっくり返ります。 |
 
 [追いかける様子](docs/follow.gif) ・ [クリックを5方向から見る](docs/click.gif) ・ [座って伏せる様子](docs/sit.gif)
+
+### クリック音
+
+左クリックでは少し高い「ポッ」、右クリックでは少し低い「ポコッ」という音が鳴ります。ダブルクリックでは2回、長押しでは押したときに1回だけです。猫が転がる音や鳴き声の途中でも、クリック音が聞こえます。
+
+[クリック音のサンプル（MP3・約3秒）](https://raw.githubusercontent.com/Twil3akine/KuroPaw/v1.0.3/docs/clicks.mp3)では、左クリック、右クリック、左のダブルクリック、猫が転がっている間の右クリックを順に聞けます。
 
 ## ポインタを選ぶ
 
@@ -96,7 +102,7 @@ open build/KuroPaw.app
 
 ### デスクトップを選ぶ画面で標準の矢印が見えるのはなぜですか？
 
-KuroPawはMacのカーソルを隠し、猫とポインタを[透明なウインドウ](Sources/Desktop.swift)に描いています。1.0.2で使っているのは[Mission Controlを開くとウインドウが隠れる設定](https://developer.apple.com/documentation/appkit/nswindow/collectionbehavior-swift.struct/transient)です。デスクトップの一覧では猫や毛糸玉が消え、標準の矢印が見えることがあります。
+KuroPawはMacのカーソルを隠し、猫とポインタを[透明なウインドウ](Sources/Desktop.swift)に描いています。このウインドウは[Mission Controlを開くと隠れる設定](https://developer.apple.com/documentation/appkit/nswindow/collectionbehavior-swift.struct/transient)です。デスクトップの一覧では猫や毛糸玉が消え、標準の矢印が見えることがあります。
 
 ほかのアプリの上でカーソルを隠すため、[Core Graphicsの機能](https://developer.apple.com/documentation/coregraphics/cgdisplayhidecursor%28_%3A%29)と[macOSの非公開設定](https://www.acheron.fail/posts/pixel-picker/)を併用しています。[この設定](Sources/SystemCursor.swift)はKuroPawの実行中だけ有効です。macOSの更新によっては、元のカーソルが表示されたままになることがあります。
 

@@ -82,7 +82,7 @@ struct Motion {
     private var lastMotion = -Double.infinity
     private var downAt = -Double.infinity
     private var upAt = -Double.infinity
-    private var pressed = 0
+    private(set) var pressed = 0
     private var paw = -1.0
     private var lastHold = 0.0
     private var turnAt = -Double.infinity
@@ -104,21 +104,26 @@ struct Motion {
         lastActivity = now
     }
 
-    mutating func buttons(_ mask: Int, at now: Double) {
-        guard mask != pressed else { return }
+    // A press can begin and end between frames. Return its sound immediately.
+    @discardableResult
+    mutating func buttons(_ mask: Int, at now: Double) -> SoundCue? {
+        guard mask != pressed else { return nil }
+        let down = mask & ~pressed
         lastActivity = now
         pressed = mask
-        if pressed != 0 {
+        if down != 0 {
             paw = mask == 1 ? -1 : mask == 2 ? 1 : 0
-            pendingSound = mask == 2 ? .right : .left
+            pendingSound = nil
             downAt = now
             turnAt = -.infinity
             shakeAt = -.infinity
             fellAt = -.infinity
-        } else {
+            return down == 2 ? .right : .left
+        } else if pressed == 0 {
             lastHold = smooth((now - downAt - 0.105) / 0.13)
             upAt = now
         }
+        return nil
     }
 
     mutating func scroll(_ delta: Double, at now: Double) {
@@ -186,7 +191,7 @@ struct Motion {
         pose.yaw = follower.yaw + pose.surprise * 0.16 * sin(38 * now)
         // A quick continued shake becomes a tumble. Play just one of the two calls.
         if lastSample < shakeAt + 0.25 && now >= shakeAt + 0.25 { pendingSound = .chirp }
-        let sound = options.quiet && pendingSound != .left && pendingSound != .right ? nil : pendingSound
+        let sound = options.quiet ? nil : pendingSound
         pendingSound = nil
         return Placement(frame: frame, pose: pose, sound: sound)
     }
